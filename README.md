@@ -32,59 +32,283 @@ META-SAIGE C++ is a complete reimplementation of the original R-based META-SAIGE
 
 ## Installation
 
-### Prerequisites
+### System Requirements
 
-- CMake (version 3.12 or higher)
-- C++17 compatible compiler (GCC 7+, Clang 5+, or MSVC 2017+)
-- Eigen3 library (for matrix operations)
-- Boost library (for program options and filesystem)
-- Conda (recommended for dependency management)
+- **Operating System**: Linux (Ubuntu 18.04+, CentOS 7+, or similar), macOS 10.14+, or Windows with WSL2
+- **RAM**: Minimum 4GB (8GB+ recommended for large datasets)
+- **Disk Space**: ~100MB for compilation, additional space for data
 
-### Using Conda Environment
+### Required Dependencies
 
-The easiest way to set up the development environment is using conda:
+#### 1. C++ Compiler with C++17 Support
+
+You need a modern C++ compiler that supports the C++17 standard:
+
+- **GCC**: Version 7.0 or higher (tested with GCC 9.4.0)
+- **Clang**: Version 5.0 or higher
+- **MSVC**: Visual Studio 2017 or higher (Windows)
+
+Check your compiler version:
+```bash
+g++ --version
+```
+
+**Installation:**
+```bash
+# Ubuntu/Debian
+sudo apt-get update
+sudo apt-get install build-essential g++
+
+# CentOS/RHEL
+sudo yum groupinstall "Development Tools"
+sudo yum install gcc-c++
+
+# macOS (requires Xcode Command Line Tools)
+xcode-select --install
+```
+
+#### 2. CMake (>= 3.12)
+
+CMake is the build system used to compile the project.
+
+Check your CMake version:
+```bash
+cmake --version
+```
+
+**Installation:**
+```bash
+# Ubuntu/Debian (Ubuntu 20.04+ has CMake 3.16+)
+sudo apt-get install cmake
+
+# For older Ubuntu versions, install from Kitware's repository:
+wget -O - https://apt.kitware.com/keys/kitware-archive-latest.asc 2>/dev/null | gpg --dearmor - | sudo tee /usr/share/keyrings/kitware-archive-keyring.gpg >/dev/null
+echo 'deb [signed-by=/usr/share/keyrings/kitware-archive-keyring.gpg] https://apt.kitware.com/ubuntu/ focal main' | sudo tee /etc/apt/sources.list.d/kitware.list >/dev/null
+sudo apt-get update
+sudo apt-get install cmake
+
+# CentOS/RHEL (may need EPEL repository)
+sudo yum install cmake3
+# Or download from https://cmake.org/download/
+
+# macOS
+brew install cmake
+```
+
+#### 3. Eigen3 Library (Matrix Operations)
+
+Eigen is a C++ template library for linear algebra (matrices, vectors, numerical solvers).
+
+**What it provides**: Fast matrix operations, linear algebra routines used for statistical computations.
+
+**Installation:**
+```bash
+# Ubuntu/Debian
+sudo apt-get install libeigen3-dev
+
+# CentOS/RHEL
+sudo yum install eigen3-devel
+
+# macOS
+brew install eigen
+
+# Manual installation (if not available via package manager):
+cd /tmp
+wget https://gitlab.com/libeigen/eigen/-/archive/3.4.0/eigen-3.4.0.tar.gz
+tar -xzf eigen-3.4.0.tar.gz
+cd eigen-3.4.0
+mkdir build && cd build
+cmake ..
+sudo make install
+```
+
+**Verify installation:**
+```bash
+# Check if Eigen headers are installed
+ls /usr/include/eigen3/Eigen/Dense
+# Or on some systems:
+ls /usr/local/include/eigen3/Eigen/Dense
+```
+
+#### 4. Boost Libraries (>= 1.65)
+
+Boost is a collection of C++ libraries. META-SAIGE specifically requires:
+- **Boost.Program_options**: For command-line argument parsing
+- **Boost.Filesystem**: For file and directory operations
+- **Boost.System**: System-level functionality (dependency of Filesystem)
+
+**Installation:**
+```bash
+# Ubuntu/Debian (installs all Boost libraries)
+sudo apt-get install libboost-all-dev
+
+# For minimal installation (only required components):
+sudo apt-get install libboost-program-options-dev libboost-filesystem-dev libboost-system-dev
+
+# CentOS/RHEL
+sudo yum install boost-devel
+
+# macOS
+brew install boost
+
+# Manual installation:
+cd /tmp
+wget https://boostorg.jfrog.io/artifactory/main/release/1.82.0/source/boost_1_82_0.tar.gz
+tar -xzf boost_1_82_0.tar.gz
+cd boost_1_82_0
+./bootstrap.sh --with-libraries=program_options,filesystem,system
+sudo ./b2 install
+```
+
+**Verify installation:**
+```bash
+# Check Boost version
+cat /usr/include/boost/version.hpp | grep "BOOST_LIB_VERSION"
+# Or find boost libraries:
+ldconfig -p | grep boost
+```
+
+#### 5. R and Rcpp (Optional, for statistical functions)
+
+The C++ implementation can optionally link against R libraries for certain statistical functions.
+
+**Installation:**
+```bash
+# Ubuntu/Debian
+sudo apt-get install r-base r-base-dev
+
+# CentOS/RHEL
+sudo yum install R R-devel
+
+# macOS
+brew install r
+
+# Install Rcpp from within R:
+R -e "install.packages('Rcpp', repos='https://cran.r-project.org')"
+```
+
+**Note**: R integration is optional. The core functionality works without R, but some statistical functions may benefit from R's implementations.
+
+### Building META-SAIGE
+
+#### Quick Start
 
 ```bash
-# Activate the conda environment (SAIGE-C)
-conda activate SAIGE-C
-
-# Clone the repository (once uploaded to GitHub)
+# Clone the repository
 git clone https://github.com/yourusername/META_SAIGE_C.git
 cd META_SAIGE_C
 
-# Build using the Makefile
+# Build using the provided Makefile
 make
 
-# Or build manually with CMake
-mkdir -p build && cd build
-cmake ..
-make -j$(nproc)
+# The executable will be created at: ./build/metasaige
 ```
 
-### Manual Installation
-
-If not using conda, ensure you have the dependencies installed:
+#### Detailed Build Steps
 
 ```bash
-# On Ubuntu/Debian
-sudo apt-get update
-sudo apt-get install cmake g++ libeigen3-dev libboost-all-dev
+# 1. Create build directory
+mkdir -p build
+cd build
 
-# On macOS
-brew install cmake eigen boost
-
-# Build the project
-mkdir -p build && cd build
+# 2. Configure with CMake
 cmake ..
+
+# 3. Compile (using all available CPU cores)
 make -j$(nproc)
+
+# 4. Optional: Install system-wide
+sudo make install
 ```
 
-## Dependencies
+#### Build Options
 
-- **CMake**: Build system (>= 3.12)
-- **Eigen3**: Linear algebra library for efficient matrix operations
-- **Boost**: For program options, filesystem utilities
-- **C++17 Standard Library**: Modern C++ features
+```bash
+# Build with debug symbols
+cmake -DCMAKE_BUILD_TYPE=Debug ..
+make
+
+# Build with optimizations (default)
+cmake -DCMAKE_BUILD_TYPE=Release ..
+make
+
+# Specify custom installation prefix
+cmake -DCMAKE_INSTALL_PREFIX=/path/to/install ..
+make
+sudo make install
+
+# Specify custom library paths if dependencies are in non-standard locations
+cmake -DCMAKE_PREFIX_PATH="/path/to/eigen3;/path/to/boost" ..
+make
+```
+
+#### Troubleshooting Build Issues
+
+**Issue**: CMake cannot find Eigen3
+```bash
+# Solution: Specify Eigen3 location manually
+cmake -DEIGEN3_INCLUDE_DIR=/usr/include/eigen3 ..
+# Or if installed in custom location:
+cmake -DEIGEN3_INCLUDE_DIR=/usr/local/include/eigen3 ..
+```
+
+**Issue**: CMake cannot find Boost
+```bash
+# Solution: Set BOOST_ROOT environment variable
+export BOOST_ROOT=/usr/local
+cmake ..
+# Or specify during cmake:
+cmake -DBOOST_ROOT=/usr/local ..
+```
+
+**Issue**: Compiler does not support C++17
+```bash
+# Check compiler version:
+g++ --version
+# Upgrade to GCC 7+ or use a newer compiler:
+sudo apt-get install g++-9
+export CXX=g++-9
+cmake ..
+make
+```
+
+**Issue**: Linking errors with Boost libraries
+```bash
+# Make sure development packages are installed:
+sudo apt-get install libboost-program-options-dev libboost-filesystem-dev libboost-system-dev
+# Clean and rebuild:
+rm -rf build/*
+cmake ..
+make
+```
+
+### Verifying Installation
+
+After building, verify the installation:
+
+```bash
+# Check if executable exists
+ls -lh ./build/metasaige
+
+# Test the executable
+./build/metasaige --help
+
+# Run tests (if available)
+./build/test_metasaige
+```
+
+## Dependencies Summary
+
+| Dependency | Version | Purpose | Required |
+|------------|---------|---------|----------|
+| **GCC/Clang** | GCC 7+ / Clang 5+ | C++17 compiler | Yes |
+| **CMake** | 3.12+ | Build system | Yes |
+| **Eigen3** | 3.3+ | Matrix operations & linear algebra | Yes |
+| **Boost.Program_options** | 1.65+ | Command-line parsing | Yes |
+| **Boost.Filesystem** | 1.65+ | File I/O operations | Yes |
+| **Boost.System** | 1.65+ | System utilities | Yes |
+| **R** | 3.5+ | Statistical functions | Optional |
+| **Rcpp** | 1.0+ | R/C++ interface | Optional |
 
 ## Usage
 
@@ -397,9 +621,12 @@ For questions, issues, or support:
 
 This C++ implementation is based on the original META-SAIGE R package. We thank the original authors for their excellent work on the statistical methodology and the R implementation.
 
-## Environment
+## Development Environment
 
-Developed and tested in:
-- Environment: `/home/parkej95/anaconda3/envs/SAIGE-C`
-- Platform: Linux (WSL2)
-- Compiler: GCC with C++17 support
+This implementation has been developed and tested on:
+- **Platform**: Linux (Ubuntu 20.04 on WSL2)
+- **Compiler**: GCC 9.4.0 with C++17 support
+- **CMake**: Version 3.16.3
+- **Boost**: Version 1.71.0
+
+The code is designed to be portable and should work on any system meeting the dependency requirements listed above.

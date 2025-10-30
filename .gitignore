@@ -1,0 +1,75 @@
+# Build directories
+build/
+cmake-build-*/
+
+# Compiled Object files
+*.slo
+*.lo
+*.o
+*.obj
+
+# Precompiled Headers
+*.gch
+*.pch
+
+# Compiled Dynamic libraries
+*.so
+*.dylib
+*.dll
+
+# Fortran module files
+*.mod
+*.smod
+
+# Compiled Static libraries
+*.lai
+*.la
+*.a
+*.lib
+
+# Executables
+*.exe
+*.out
+*.app
+metasaige
+test_metasaige
+
+# CMake
+CMakeCache.txt
+CMakeFiles/
+cmake_install.cmake
+Makefile.bak
+install_manifest.txt
+
+# IDE specific files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Test outputs
+*.log
+test_output/
+results_*.txt
+
+# Temporary files
+*.tmp
+*.bak
+*.backup
+
+# Debug files
+*.dSYM/
+
+# Conda environment
+*.conda
+.conda/
+
+# R files
+.Rhistory
+.RData
+.Rproj.user
+
+# Claude Code configuration (optional, keep if you want to share)
+# .claude/

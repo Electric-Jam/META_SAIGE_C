@@ -87,6 +87,13 @@ public:
      */
     static std::vector<std::string> split_string(const std::string& str, char delimiter);
 
+    /**
+     * Format MAF value for output (remove trailing zeros)
+     * @param maf MAF value (e.g., 0.010000)
+     * @return Formatted string (e.g., "0.01")
+     */
+    static std::string format_maf(double maf);
+
 private:
     /**
      * Extract directory path from full file path

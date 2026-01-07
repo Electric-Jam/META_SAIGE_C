@@ -32,14 +32,18 @@ public:
     /**
      * Combine statistics across cohorts for meta-analysis
      * @param gene_input Gene analysis input data
+     * @param cohorts Vector of cohort data
      * @param trait_type "binary" or "continuous"
      * @param gc_cutoff GC adjustment cutoff
-     * @return Combined score statistics and variance matrix
+     * @param mac_cutoff_gc MAC cutoff for genomic control (default 10)
+     * @return Combined statistics (scores, Phi_1 matrix, Phi_2 vector)
      */
-    static std::pair<Vector, Matrix> combine_cohort_statistics(
+    static CombinedStatistics combine_cohort_statistics(
         const GeneAnalysisInput& gene_input,
+        const std::vector<CohortData>& cohorts,
         const std::string& trait_type,
-        double gc_cutoff
+        double gc_cutoff,
+        int mac_cutoff_gc = 10
     );
 
     /**
@@ -64,8 +68,7 @@ public:
     static std::vector<int> filter_variants_by_annotation(
         const std::vector<SNPInfo>& snp_list,
         const std::vector<std::pair<std::string, std::string>>& groupfile_data,
-        const std::string& annotation,
-        double maf_cutoff
+        const std::string& annotation
     );
 
     /**

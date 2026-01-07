@@ -135,7 +135,8 @@ endif()
 set(SOURCES
     src/data_loader.cpp
     src/meta_analysis.cpp
-    src/statistical_tests_simple.cpp
+    src/r_interface.cpp
+    src/statistical_tests_rapi.cpp
     src/io_utils.cpp
     src/matrix_utils.cpp
 )
@@ -145,6 +146,7 @@ set(HEADERS
     include/data_loader.h
     include/meta_analysis.h
     include/statistical_tests.h
+    include/r_interface.h
     include/io_utils.h
     include/matrix_utils.h
     include/common.h

@@ -71,9 +71,10 @@ std::tuple<double, double, double, double> call_r_statistical_tests(
         std::stringstream cmd_ss;
         cmd_ss << r_executable << " " << r_script << " "
                << scores_file << " " << variance_file << " "
-               << weights_file << " " << output_file << " 2>/dev/null";
+               << weights_file << " " << output_file;
 
         std::string command = cmd_ss.str();
+        std::cout << "[DEBUG] Executing R script: " << command << std::endl;
 
         // Execute R script
         int result = system(command.c_str());
@@ -101,11 +102,21 @@ std::tuple<double, double, double, double> call_r_statistical_tests(
             results_file.close();
         }
 
-        // Clean up temporary files
-        unlink(scores_file.c_str());
-        unlink(variance_file.c_str());
-        unlink(weights_file.c_str());
-        unlink(output_file.c_str());
+        // Keep temporary files for debugging (comment out to clean up)
+        std::cout << "[DEBUG] Temporary files created:" << std::endl;
+        std::cout << "  Scores: " << scores_file << std::endl;
+        std::cout << "  Variance: " << variance_file << std::endl;
+        std::cout << "  Weights: " << weights_file << std::endl;
+        std::cout << "  Output: " << output_file << std::endl;
+        std::cout << "  SKAT p-value: " << skat_pval << std::endl;
+        std::cout << "  Burden p-value: " << burden_pval << std::endl;
+        std::cout << "  SKAT-O p-value: " << skato_pval << std::endl;
+
+        // Clean up temporary files (disabled for debugging)
+        // unlink(scores_file.c_str());
+        // unlink(variance_file.c_str());
+        // unlink(weights_file.c_str());
+        // unlink(output_file.c_str());
 
         return std::make_tuple(skat_pval, burden_pval, skato_pval, optimal_rho);
 

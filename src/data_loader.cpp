@@ -1,5 +1,6 @@
 #include "data_loader.h"
 #include "io_utils.h"
+#include "r_interface.h"
 #include <sstream>
 #include <iostream>
 #include <algorithm>
@@ -67,13 +68,34 @@ std::vector<GWASRecord> DataLoader::load_gwas_summary(const std::string& filenam
             record.n = safe_stoi(tokens[14]);
         }
 
-        // Calculate adjusted variance using genomic control
-        if (record.p_value > 0 && record.tstat != 0) {
-            // Convert p-value to chi-square quantile and adjust
-            double chi_sq = record.tstat * record.tstat;
-            // This is a simplified version; proper implementation would use inverse chi-square
-            record.adj_var = chi_sq / std::max(1.0, -2.0 * std::log(std::max(1e-16, record.p_value)));
+        // IMPORTANT: R's MetaSAIGE recalculates adjusted variance from Tstat and p-value
+        // See MetaSAIGE.R line 89: merged$adj_var <- merged$Tstat^2 / qchisq(merged$p.value, df = 1, lower.tail = F)
+        // This ensures consistency across cohorts regardless of the original variance calculation
+        if (record.p_value > 0 && record.p_value < 1.0) {
+            // Use R interface to calculate qchisq(p_value, 1, lower.tail=FALSE)
+            double chi_sq_quantile = RInterface::qchisq(record.p_value, 1, false);
+            if (chi_sq_quantile > 0) {
+                record.adj_var = (record.tstat * record.tstat) / chi_sq_quantile;
+
+                // Debug first variant
+                static int debug_count = 0;
+                if (debug_count < 3) {
+                    std::cout << "[DATA_LOADER DEBUG] Variant " << record.marker_id << ":"
+                             << " tstat=" << record.tstat
+                             << ", p=" << record.p_value
+                             << ", qchisq=" << chi_sq_quantile
+                             << ", tstat^2=" << (record.tstat * record.tstat)
+                             << ", adj_var=" << record.adj_var
+                             << ", original_var=" << record.var
+                             << std::endl;
+                    debug_count++;
+                }
+            } else {
+                // Fallback to original variance if qchisq calculation fails
+                record.adj_var = record.var;
+            }
         } else {
+            // For edge case p-values, use original variance
             record.adj_var = record.var;
         }
 
@@ -157,7 +179,7 @@ SparseMatrix DataLoader::load_ld_matrix(const std::string& gene_file_prefix,
             int col = safe_stoi(tokens[1]);
             double value = safe_stod(tokens[2]);
 
-            // SAIGE uses 0-based indexing
+            // LD matrix files use 0-based indexing (matching C++)
             triplets.emplace_back(row, col, value);
             max_index = std::max({max_index, row, col});
         }
@@ -188,6 +210,34 @@ DataLoader::load_group_file(const std::string& groupfile_path) {
     std::string line;
     std::string current_gene;
 
+    // Helper lambda to normalize indel notation (remove .01, .02 suffixes)
+    auto normalize_variant = [](const std::string& variant) -> std::string {
+        // Check if this is an indel variant (contains :D: or :I:)
+        size_t d_pos = variant.find(":D:");
+        size_t i_pos = variant.find(":I:");
+
+        if (d_pos != std::string::npos || i_pos != std::string::npos) {
+            // Find the last colon position (before the number)
+            size_t last_colon = variant.rfind(':');
+            if (last_colon != std::string::npos && last_colon < variant.length() - 1) {
+                // Extract the number part after the last colon
+                std::string number_part = variant.substr(last_colon + 1);
+
+                // Check if it contains a decimal point (like "6.01")
+                size_t dot_pos = number_part.find('.');
+                if (dot_pos != std::string::npos) {
+                    // Convert to integer by taking only the part before the decimal
+                    std::string integer_part = number_part.substr(0, dot_pos);
+                    // Return normalized variant with integer indel length
+                    return variant.substr(0, last_colon + 1) + integer_part;
+                }
+            }
+        }
+
+        // Not an indel or no decimal suffix, return as-is
+        return variant;
+    };
+
     while (std::getline(file, line)) {
         if (line.empty()) continue;
 
@@ -204,7 +254,9 @@ DataLoader::load_group_file(const std::string& groupfile_path) {
                 if (anno_tokens.size() >= 3 && anno_tokens[1] == "anno") {
                     // Match variants with annotations
                     for (size_t i = 2; i < tokens.size() && i < anno_tokens.size(); ++i) {
-                        group_data[current_gene].emplace_back(tokens[i], anno_tokens[i]);
+                        // Normalize the variant string (remove .01, .02 suffixes from indels)
+                        std::string normalized_variant = normalize_variant(tokens[i]);
+                        group_data[current_gene].emplace_back(normalized_variant, anno_tokens[i]);
                     }
                 }
             }

@@ -125,11 +125,15 @@ AnalysisOptions IOUtils::parse_command_line(int argc, char* argv[]) {
         }
 
         if (!annotations_str.empty()) {
-            options.annotations = split_string(annotations_str, ' ');
+            // Support both comma and space-separated annotations
+            char delimiter = (annotations_str.find(',') != std::string::npos) ? ',' : ' ';
+            options.annotations = split_string(annotations_str, delimiter);
         }
 
         if (!maf_cutoffs_str.empty()) {
-            auto cutoff_strs = split_string(maf_cutoffs_str, ' ');
+            // Support both comma and space-separated MAF cutoffs
+            char delimiter = (maf_cutoffs_str.find(',') != std::string::npos) ? ',' : ' ';
+            auto cutoff_strs = split_string(maf_cutoffs_str, delimiter);
             for (const auto& cutoff : cutoff_strs) {
                 options.maf_cutoffs.push_back(std::stod(cutoff));
             }
@@ -206,25 +210,24 @@ std::string IOUtils::format_result_line(const MetaAnalysisResult& result) {
        << result.gene << "\t"
        << result.group << "\t";
 
-    // Format p-value in scientific notation for very small values
-    if (result.p_value < 1e-4) {
-        ss << std::scientific << std::setprecision(3) << result.p_value;
+    // Format p-value with high precision (matching R output)
+    ss << std::setprecision(16) << result.p_value << "\t";
+
+    // Check if this is a Cauchy combination result (group == "Cauchy")
+    bool is_cauchy = (result.group == "Cauchy");
+
+    if (is_cauchy) {
+        // For Cauchy results, use "NA" for MAC, num variants, and collapsed p-value
+        ss << "NA" << "\t"
+           << "NA" << "\t"
+           << "NA" << "\t"
+           << "NA";
     } else {
-        ss << std::fixed << std::setprecision(6) << result.p_value;
-    }
-
-    ss << "\t";
-
-    // Format MAC as integer (no decimal places)
-    ss << std::fixed << std::setprecision(0) << result.mac << "\t"
-       << result.num_rare_variants << "\t"
-       << result.num_ultra_rare_variants << "\t";
-
-    // Format collapsed p-value in scientific notation for very small values
-    if (result.p_value_collapsed < 1e-4) {
-        ss << std::scientific << std::setprecision(3) << result.p_value_collapsed;
-    } else {
-        ss << std::fixed << std::setprecision(6) << result.p_value_collapsed;
+        // Format MAC as integer (no decimal places)
+        ss << std::fixed << std::setprecision(0) << result.mac << "\t"
+           << result.num_rare_variants << "\t"
+           << result.num_ultra_rare_variants << "\t"
+           << std::setprecision(16) << result.p_value_collapsed;
     }
 
     return ss.str();
@@ -255,6 +258,29 @@ std::vector<std::string> IOUtils::split_string(const std::string& str, char deli
     }
 
     return tokens;
+}
+
+std::string IOUtils::format_maf(double maf) {
+    // Format MAF to remove trailing zeros
+    // e.g., 0.010000 -> "0.01", 0.001000 -> "0.001"
+    std::stringstream ss;
+    ss << std::fixed << std::setprecision(10) << maf;
+    std::string result = ss.str();
+
+    // Remove trailing zeros after decimal point
+    size_t decimal_pos = result.find('.');
+    if (decimal_pos != std::string::npos) {
+        size_t last_nonzero = result.find_last_not_of('0');
+        if (last_nonzero > decimal_pos) {
+            result = result.substr(0, last_nonzero + 1);
+        }
+        // If all digits after decimal are zero, remove decimal point too
+        if (result[result.length() - 1] == '.') {
+            result = result.substr(0, result.length() - 1);
+        }
+    }
+
+    return result;
 }
 
 } // namespace MetaSAIGE

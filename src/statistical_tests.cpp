@@ -124,23 +124,109 @@ double StatisticalTests::cauchy_combination_test(const std::vector<double>& p_va
         return 1.0;
     }
 
+    // Check if there are NA values
+    for (double p : p_values) {
+        if (std::isnan(p)) {
+            std::cerr << "Error: Cannot have NAs in p-values for CCT!" << std::endl;
+            return 1.0;
+        }
+    }
+
+    // Check if all p-values are between 0 and 1
+    for (double p : p_values) {
+        if (p < 0.0 || p > 1.0) {
+            std::cerr << "Error: All p-values must be between 0 and 1!" << std::endl;
+            return 1.0;
+        }
+    }
+
+    // Check for exactly 0 or 1 p-values (matching R lines 1463-1474)
+    bool is_zero = false;
+    bool is_one = false;
+    for (double p : p_values) {
+        if (p == 0.0) is_zero = true;
+        if (p == 1.0) is_one = true;
+    }
+
+    if (is_zero) {
+        return 0.0;
+    }
+
+    if (is_one) {
+        // Return min p-value times number of tests
+        double min_p = *std::min_element(p_values.begin(), p_values.end());
+        return std::min(1.0, min_p * p_values.size());
+    }
+
+    // Setup weights (default: equal weights)
     Vector effective_weights = weights;
-    if (weights.size() == 0) {
+    if (weights.size() == 0 || weights.size() != p_values.size()) {
         effective_weights = Vector::Ones(p_values.size());
     }
 
-    // Normalize weights
+    // Normalize weights (R line 1484)
     effective_weights /= effective_weights.sum();
 
-    double cauchy_stat = 0.0;
-    for (size_t i = 0; i < p_values.size(); ++i) {
-        double p = std::max(1e-16, std::min(1.0 - 1e-16, p_values[i]));
-        cauchy_stat += effective_weights(i) * tan(M_PI * (0.5 - p));
+    // Calculate CCT statistic (R lines 1487-1494)
+    double cct_stat = 0.0;
+    bool has_small_pvals = false;
+
+    // Check for very small p-values
+    for (double p : p_values) {
+        if (p < 1e-16) {
+            has_small_pvals = true;
+            break;
+        }
     }
 
-    // Convert Cauchy statistic to p-value
-    double p_cauchy = 0.5 - atan(cauchy_stat) / M_PI;
-    return std::max(1e-16, std::min(1.0, p_cauchy));
+    std::cout << "[CCT DEBUG] Number of p-values: " << p_values.size() << std::endl;
+    std::cout << "[CCT DEBUG] Has small p-values (< 1e-16): " << (has_small_pvals ? "YES" : "NO") << std::endl;
+    for (size_t i = 0; i < p_values.size(); ++i) {
+        std::cout << "[CCT DEBUG] p[" << i << "] = " << std::setprecision(16) << p_values[i]
+                  << ", weight = " << effective_weights(i) << std::endl;
+    }
+
+    if (!has_small_pvals) {
+        // No very small p-values (R line 1490)
+        for (size_t i = 0; i < p_values.size(); ++i) {
+            double term = effective_weights(i) * tan((0.5 - p_values[i]) * M_PI);
+            cct_stat += term;
+            std::cout << "[CCT DEBUG] term[" << i << "] = " << term << std::endl;
+        }
+    } else {
+        // Has very small p-values - use special formula (R lines 1492-1493)
+        for (size_t i = 0; i < p_values.size(); ++i) {
+            double term;
+            if (p_values[i] < 1e-16) {
+                term = (effective_weights(i) / p_values[i]) / M_PI;
+                std::cout << "[CCT DEBUG] Small p-value term[" << i << "] = " << term << std::endl;
+            } else {
+                term = effective_weights(i) * tan((0.5 - p_values[i]) * M_PI);
+                std::cout << "[CCT DEBUG] Normal term[" << i << "] = " << term << std::endl;
+            }
+            cct_stat += term;
+        }
+    }
+
+    std::cout << "[CCT DEBUG] Final cct_stat = " << std::setprecision(16) << cct_stat << std::endl;
+
+    // Convert to p-value (R lines 1497-1500)
+    double pval;
+    if (cct_stat > 1e+15) {
+        // Very large test statistic (R line 1498)
+        pval = (1.0 / cct_stat) / M_PI;
+        std::cout << "[CCT DEBUG] Using large stat formula: pval = " << pval << std::endl;
+    } else {
+        // Use R's pcauchy function: pval = 1 - pcauchy(cct_stat)
+        // Initialize R interface if needed
+        if (!RInterface::is_initialized()) {
+            RInterface::initialize();
+        }
+        pval = RInterface::pcauchy(cct_stat, 0.0, 1.0, false);  // location=0, scale=1, lower.tail=FALSE
+        std::cout << "[CCT DEBUG] Using pcauchy: pval = " << std::setprecision(16) << pval << std::endl;
+    }
+
+    return pval;
 }
 
 Vector StatisticalTests::calculate_beta_weights(const Vector& maf,

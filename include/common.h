@@ -79,6 +79,12 @@ struct GeneAnalysisInput {
     std::vector<int> ancestry_codes;        // Ancestry indicators (optional)
 };
 
+struct CombinedStatistics {
+    Vector scores;        // Combined score statistics
+    Vector variances;     // Combined variances (after GC adjustment)
+    Matrix combined_ld;   // Summed LD matrices (before Get_Cor_Sparse transformation)
+};
+
 struct MetaAnalysisResult {
     std::string chr;
     std::string gene;

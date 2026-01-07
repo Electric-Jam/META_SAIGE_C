@@ -1,6 +1,7 @@
 #include "statistical_tests.h"
 #include "matrix_utils.h"
 #include <Rcpp.h>
+#include <Rembedded.h>
 #include <cmath>
 #include <algorithm>
 #include <numeric>
@@ -10,28 +11,33 @@ using namespace Rcpp;
 
 namespace MetaSAIGE {
 
-// Initialize R environment once
+// Initialize R environment and packages once
 class RInitializer {
 public:
     static bool initialized;
     static void initialize() {
         if (!initialized) {
-            // Initialize R
-            const char* args[] = {"MetaSAIGE", "--slave", "--no-save", "--no-restore"};
-            Rf_initEmbeddedR(4, const_cast<char**>(args));
-
-            // Load required packages
             try {
+                // Set R_HOME environment variable if not already set
+                if (getenv("R_HOME") == nullptr) {
+                    setenv("R_HOME", "/usr/lib/R", 1);
+                }
+
+                // Initialize embedded R (only once)
+                const char* args[] = {"MetaSAIGE", "--slave", "--no-save", "--no-restore", "--silent"};
+                Rf_initEmbeddedR(5, const_cast<char**>(args));
+
+                // Load required packages
                 Environment base = Environment::global_env();
                 Function library = base["library"];
                 library("SKAT");
                 library("SPAtest");
                 library("Matrix");
 
-                std::cout << "R packages loaded successfully" << std::endl;
+                std::cout << "[Rcpp] R environment initialized and packages loaded successfully" << std::endl;
                 initialized = true;
             } catch(const std::exception& e) {
-                std::cerr << "Error loading R packages: " << e.what() << std::endl;
+                std::cerr << "[Rcpp] Error initializing R: " << e.what() << std::endl;
                 throw;
             }
         }
@@ -139,7 +145,7 @@ double StatisticalTests::burden_test(const Vector& score_stats,
         Function pchisq = base["pchisq"];
 
         NumericVector pval_result = pchisq(test_stat, 1, Named("lower.tail") = false);
-        double pvalue = as<double>(pval_result[0]);
+        double pvalue = pval_result[0];
 
         return std::max(1e-16, std::min(1.0, pvalue));
 
@@ -221,11 +227,11 @@ double StatisticalTests::cauchy_combination_test(const std::vector<double>& p_va
         for (size_t i = 0; i < p_values.size(); i++) {
             double p = std::max(1e-16, std::min(1.0 - 1e-16, p_values[i]));
             NumericVector tan_result = tan_fn(M_PI * (0.5 - p));
-            cauchy_stat += r_weights[i] * as<double>(tan_result[0]);
+            cauchy_stat += r_weights[i] * tan_result[0];
         }
 
         NumericVector atan_result = atan_fn(cauchy_stat);
-        double p_cauchy = 0.5 - as<double>(atan_result[0]) / M_PI;
+        double p_cauchy = 0.5 - atan_result[0] / M_PI;
 
         return std::max(1e-16, std::min(1.0, p_cauchy));
 
@@ -281,7 +287,7 @@ std::tuple<Vector, Matrix, std::vector<int>> StatisticalTests::apply_collapsing(
     }
 
     // Sum ultra-rare variants
-    if (new_size > common_indices.size()) {
+    if (new_size > static_cast<int>(common_indices.size())) {
         double sum_score = 0.0;
         for (int idx : ultra_rare_indices) {
             sum_score += score_stats(idx);
@@ -314,6 +320,26 @@ std::tuple<Vector, Matrix, std::vector<int>> StatisticalTests::apply_collapsing(
 double StatisticalTests::davies_method(double q_stat, const Vector& eigenvalues) {
     // This method is now handled by R's SKAT package
     return 1.0;
+}
+
+// Helper function for normal distribution
+double StatisticalTests::standard_normal_cdf(double x) {
+    return 0.5 * (1.0 + erf(x / sqrt(2.0)));
+}
+
+// Calculate p-value from z-score
+double StatisticalTests::normal_p_value(double z_score) {
+    return 2.0 * (1.0 - standard_normal_cdf(abs(z_score)));
+}
+
+// Placeholder for incomplete_gamma
+double StatisticalTests::incomplete_gamma(double s, double x) {
+    return 1.0;
+}
+
+// Placeholder for adjust_p_values
+std::vector<double> StatisticalTests::adjust_p_values(const std::vector<double>& p_values, const std::string& method) {
+    return p_values;
 }
 
 } // namespace MetaSAIGE

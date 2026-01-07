@@ -1,5 +1,6 @@
 #include "meta_analysis.h"
 #include "io_utils.h"
+#include "r_interface.h"
 #include <iostream>
 #include <chrono>
 
@@ -11,6 +12,11 @@ int main(int argc, char* argv[]) {
         std::cout << "META-SAIGE C++ Implementation" << std::endl;
         std::cout << "Version 1.0.0" << std::endl;
         std::cout << "===============================================" << std::endl;
+
+        // Initialize R environment early (needed for qchisq during data loading)
+        if (!RInterface::initialize()) {
+            std::cerr << "Warning: Failed to initialize R environment" << std::endl;
+        }
 
         // Parse command line arguments
         AnalysisOptions options = IOUtils::parse_command_line(argc, argv);
@@ -32,6 +38,9 @@ int main(int argc, char* argv[]) {
         IOUtils::print_progress("Total runtime: " + std::to_string(duration.count()) + " seconds");
         IOUtils::print_progress("Results written to: " + options.output_path);
         IOUtils::print_progress("===============================================");
+
+        // Cleanup R environment
+        RInterface::finalize();
 
         return 0;
 
